@@ -18,15 +18,14 @@
           <h1 class="text-2xl font-bold tracking-tight text-slate-900">Gabinete Filatélico Edifil</h1>
         </div>
         <p class="text-sm text-slate-600 mt-1">
-          Catálogo Unificado de España y Dependencias Postales · Sincronización en nube con Supabase y respaldo JSON/CSV
+          Catálogo Unificado de España y Dependencias Postales · Acceso protegido con Supabase Auth
         </p>
-        <p id="syncStatus" class="text-xs text-slate-500 mt-1">Comprobando conexión con Supabase...</p>
-        <p id="supabaseConfigHint" class="text-xs text-slate-400 mt-0.5"></p>
+        <p id="syncStatus" class="text-xs text-slate-500 mt-1">Comprobando sesión...</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div id="authActions" class="flex flex-wrap items-center gap-2">
         <button id="btnRefreshCloud" type="button" class="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 text-sm font-medium transition">
-          Sincronizar con Supabase
+          Sincronizar ahora
         </button>
         <button id="btnExamples" type="button" class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 text-sm font-medium transition">
           Cargar ejemplos Edifil
@@ -41,171 +40,203 @@
           Importar JSON
           <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
         </label>
+        <button id="btnLogout" type="button" class="hidden px-3.5 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 text-sm font-medium transition">
+          Cerrar sesión
+        </button>
       </div>
     </header>
 
-    <!-- Resumen de valoración -->
-    <section id="statsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></section>
+    <!-- Panel de inicio de sesión -->
+    <section id="loginPanel" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 max-w-md mx-auto">
+      <h2 class="text-lg font-bold text-slate-900">Acceso al Gabinete Filatélico</h2>
+      <p class="text-xs text-slate-500 mt-1">
+        Introduce el correo y la clave configurados en tu proyecto de Supabase para acceder a tu colección sincronizada.
+      </p>
 
-    <!-- Formulario de alta / edición -->
-    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-      <div class="flex items-center justify-between mb-4">
-        <h2 id="formTitle" class="text-lg font-semibold text-slate-900">Añadir registro al catálogo</h2>
-        <button id="btnCancelEdit" type="button" class="hidden text-sm text-slate-500 hover:text-slate-800 underline">
-          Cancelar edición
+      <form id="loginForm" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Correo electrónico</label>
+          <input id="loginEmail" type="email" required placeholder="tu-correo@ejemplo.com"
+                 class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Clave de acceso</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••"
+                 class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+        </div>
+        <p id="loginError" class="hidden text-xs text-red-600 font-medium"></p>
+        <button type="submit" id="btnLogin"
+                class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm transition">
+          Entrar al catálogo
         </button>
-      </div>
-
-      <form id="stampForm" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Territorio</label>
-            <select id="territory" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
-              <option value="España">España</option>
-              <option value="Andorra Española">Andorra Española</option>
-              <option value="Cuba">Cuba</option>
-              <option value="Filipinas">Filipinas</option>
-              <option value="Puerto Rico">Puerto Rico</option>
-              <option value="Guinea Ecuatorial">Guinea Ecuatorial</option>
-              <option value="Sahara Español">Sahara Español</option>
-              <option value="Ifni">Ifni</option>
-              <option value="Marruecos">Marruecos</option>
-              <option value="Cabo Juby">Cabo Juby</option>
-              <option value="Tánger">Tánger</option>
-              <option value="Elobey, Annobón y Corisco">Elobey, Annobón y Corisco</option>
-              <option value="Fernando Poo">Fernando Poo</option>
-              <option value="Río Muni">Río Muni</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Año</label>
-            <input id="year" type="number" min="1840" max="2035" required placeholder="Ej. 1850" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Nº Edifil</label>
-            <input id="edifilNumber" type="text" required placeholder="Ej. 1, 1087, HB1" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Descripción / Motivo</label>
-            <input id="title" type="text" required placeholder="Ej. 6 cuartos negro — Isabel II" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Valor facial</label>
-            <input id="faceValue" type="text" placeholder="Ej. 6 cuartos, 0,50 €" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Estado / Notación</label>
-            <select id="condition" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
-              <option value="**">** (Nuevo sin fijasellos / MNH)</option>
-              <option value="*">* (Nuevo con fijasellos / MH)</option>
-              <option value="(*)">(*) (Nuevo sin goma / MNG)</option>
-              <option value="O">O (Usado / Matasellado)</option>
-              <option value="SPD">SPD (Sobre Primer Día)</option>
-              <option value="CARTA">Carta circulada</option>
-              <option value="BLOQUE 4">Bloque de 4</option>
-              <option value="HOJA BLOQUE">Hoja Bloque</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Situación</label>
-            <select id="status" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
-              <option value="En colección">En colección</option>
-              <option value="Mancolista">Mancolista (Falta)</option>
-              <option value="Repetido">Repetido</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Variedades / Notas técnicas</label>
-            <input id="variety" type="text" placeholder="Ej. Dentado 14, papel azulado, error" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Cotización Edifil (€)</label>
-            <input id="catalogValue" type="number" step="0.01" min="0" value="0" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Precio compra (€)</label>
-            <input id="paidPrice" type="number" step="0.01" min="0" value="0" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Ubicación (Álbum / Hoja)</label>
-            <input id="location" type="text" placeholder="Ej. Tomo I · Hoja 12" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-          </div>
-
-          <div class="sm:col-span-2 md:col-span-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">URL directa de imagen (StampWorld)</label>
-              <button type="button" id="btnSearchStampWorld" class="text-xs font-medium text-blue-700 hover:text-blue-900 underline">
-                Abrir StampWorld en español
-              </button>
-            </div>
-            <input id="imageUrl" type="url" placeholder="https://www.stampworld.com/... (clic derecho en imagen -> Copiar dirección de imagen)" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
-            <p id="urlWarning" class="hidden text-xs text-red-600 mt-1 font-medium"></p>
-          </div>
-        </div>
-
-        <!-- Vista previa de imagen -->
-        <div class="lg:col-span-4 flex flex-col justify-between bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-4">
-          <div>
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Vista previa de imagen</div>
-            <div class="aspect-[4/3] w-full rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden relative">
-              <img id="previewImg" src="" alt="Vista previa del sello" referrerpolicy="no-referrer" class="hidden max-h-full max-w-full object-contain" />
-              <div id="previewPlaceholder" class="text-center px-4 text-xs text-slate-400">
-                Pega una URL directa de imagen de StampWorld para comprobar si carga correctamente.
-              </div>
-            </div>
-          </div>
-
-          <button type="submit" id="btnSubmit" class="mt-4 w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm transition">
-            Guardar en colección
-          </button>
-        </div>
       </form>
     </section>
 
-    <!-- Filtros y vista -->
-    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2.5 flex-1">
-        <input id="searchInput" type="search" placeholder="Buscar por Nº Edifil, descripción, año o variedad..." class="rounded-xl border-slate-300 border px-3 py-2 text-sm w-full sm:w-64" />
-        <select id="filterTerritory" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
-          <option value="">Todos los territorios</option>
-        </select>
-        <select id="filterStatus" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
-          <option value="">Todas las situaciones</option>
-          <option value="En colección">En colección</option>
-          <option value="Mancolista">Mancolista (Falta)</option>
-          <option value="Repetido">Repetido</option>
-        </select>
-        <select id="filterCondition" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
-          <option value="">Todos los estados</option>
-          <option value="**">**</option>
-          <option value="*">*</option>
-          <option value="(*)">(*)</option>
-          <option value="O">O</option>
-          <option value="SPD">SPD</option>
-          <option value="CARTA">CARTA</option>
-          <option value="BLOQUE 4">BLOQUE 4</option>
-          <option value="HOJA BLOQUE">HOJA BLOQUE</option>
-        </select>
-      </div>
+    <!-- Contenido principal (visible tras iniciar sesión) -->
+    <div id="mainWorkspace" class="hidden space-y-6">
+      <!-- Resumen de valoración -->
+      <section id="statsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></section>
 
-      <div class="flex items-center gap-2">
-        <button id="viewTableBtn" type="button" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-900 text-white">Tabla</button>
-        <button id="viewGalleryBtn" type="button" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Galería</button>
-      </div>
-    </section>
+      <!-- Formulario de alta / edición -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="formTitle" class="text-lg font-semibold text-slate-900">Añadir registro al catálogo</h2>
+          <button id="btnCancelEdit" type="button" class="hidden text-sm text-slate-500 hover:text-slate-800 underline">
+            Cancelar edición
+          </button>
+        </div>
 
-    <!-- Contenedor de registros -->
-    <section id="recordsContainer"></section>
+        <form id="stampForm" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Territorio</label>
+              <select id="territory" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
+                <option value="España">España</option>
+                <option value="Andorra Española">Andorra Española</option>
+                <option value="Cuba">Cuba</option>
+                <option value="Filipinas">Filipinas</option>
+                <option value="Puerto Rico">Puerto Rico</option>
+                <option value="Guinea Ecuatorial">Guinea Ecuatorial</option>
+                <option value="Sahara Español">Sahara Español</option>
+                <option value="Ifni">Ifni</option>
+                <option value="Marruecos">Marruecos</option>
+                <option value="Cabo Juby">Cabo Juby</option>
+                <option value="Tánger">Tánger</option>
+                <option value="Elobey, Annobón y Corisco">Elobey, Annobón y Corisco</option>
+                <option value="Fernando Poo">Fernando Poo</option>
+                <option value="Río Muni">Río Muni</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Año</label>
+              <input id="year" type="number" min="1840" max="2035" required placeholder="Ej. 1850" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Nº Edifil</label>
+              <input id="edifilNumber" type="text" required placeholder="Ej. 1, 1087, HB1" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Descripción / Motivo</label>
+              <input id="title" type="text" required placeholder="Ej. 6 cuartos negro — Isabel II" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Valor facial</label>
+              <input id="faceValue" type="text" placeholder="Ej. 6 cuartos, 0,50 €" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Estado / Notación</label>
+              <select id="condition" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
+                <option value="**">** (Nuevo sin fijasellos / MNH)</option>
+                <option value="*">* (Nuevo con fijasellos / MH)</option>
+                <option value="(*)">(*) (Nuevo sin goma / MNG)</option>
+                <option value="O">O (Usado / Matasellado)</option>
+                <option value="SPD">SPD (Sobre Primer Día)</option>
+                <option value="CARTA">Carta circulada</option>
+                <option value="BLOQUE 4">Bloque de 4</option>
+                <option value="HOJA BLOQUE">Hoja Bloque</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Situación</label>
+              <select id="status" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
+                <option value="En colección">En colección</option>
+                <option value="Mancolista">Mancolista (Falta)</option>
+                <option value="Repetido">Repetido</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Variedades / Notas técnicas</label>
+              <input id="variety" type="text" placeholder="Ej. Dentado 14, papel azulado, error" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Cotización Edifil (€)</label>
+              <input id="catalogValue" type="number" step="0.01" min="0" value="0" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Precio compra (€)</label>
+              <input id="paidPrice" type="number" step="0.01" min="0" value="0" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Ubicación (Álbum / Hoja)</label>
+              <input id="location" type="text" placeholder="Ej. Tomo I · Hoja 12" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+            </div>
+
+            <div class="sm:col-span-2 md:col-span-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">URL directa de imagen (StampWorld)</label>
+                <button type="button" id="btnSearchStampWorld" class="text-xs font-medium text-blue-700 hover:text-blue-900 underline">
+                  Abrir StampWorld en español
+                </button>
+              </div>
+              <input id="imageUrl" type="url" placeholder="https://www.stampworld.com/... (clic derecho en imagen -> Copiar dirección de imagen)" class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm" />
+              <p id="urlWarning" class="hidden text-xs text-red-600 mt-1 font-medium"></p>
+            </div>
+          </div>
+
+          <!-- Vista previa de imagen -->
+          <div class="lg:col-span-4 flex flex-col justify-between bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-4">
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Vista previa de imagen</div>
+              <div class="aspect-[4/3] w-full rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden relative">
+                <img id="previewImg" src="" alt="Vista previa del sello" referrerpolicy="no-referrer" class="hidden max-h-full max-w-full object-contain" />
+                <div id="previewPlaceholder" class="text-center px-4 text-xs text-slate-400">
+                  Pega una URL directa de imagen de StampWorld para comprobar si carga correctamente.
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" id="btnSubmit" class="mt-4 w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm transition">
+              Guardar en colección
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Filtros y vista -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 flex-1">
+          <input id="searchInput" type="search" placeholder="Buscar por Nº Edifil, descripción, año o variedad..." class="rounded-xl border-slate-300 border px-3 py-2 text-sm w-full sm:w-64" />
+          <select id="filterTerritory" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
+            <option value="">Todos los territorios</option>
+          </select>
+          <select id="filterStatus" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
+            <option value="">Todas las situaciones</option>
+            <option value="En colección">En colección</option>
+            <option value="Mancolista">Mancolista (Falta)</option>
+            <option value="Repetido">Repetido</option>
+          </select>
+          <select id="filterCondition" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
+            <option value="">Todos los estados</option>
+            <option value="**">**</option>
+            <option value="*">*</option>
+            <option value="(*)">(*)</option>
+            <option value="O">O</option>
+            <option value="SPD">SPD</option>
+            <option value="CARTA">CARTA</option>
+            <option value="BLOQUE 4">BLOQUE 4</option>
+            <option value="HOJA BLOQUE">HOJA BLOQUE</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="viewTableBtn" type="button" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-900 text-white">Tabla</button>
+          <button id="viewGalleryBtn" type="button" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">Galería</button>
+        </div>
+      </section>
+
+      <!-- Contenedor de registros -->
+      <section id="recordsContainer"></section>
+    </div>
   </div>
 
   <!-- Modal visor ampliado -->
@@ -283,19 +314,37 @@
         ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
         : null;
 
-    let stamps = loadLocalStamps();
+    let stamps = [];
     let editingId = null;
     let currentView = 'table';
+    let currentUser = null;
 
     function setSyncStatus(message, isError = false) {
       const el = document.getElementById('syncStatus');
-      const hintEl = document.getElementById('supabaseConfigHint');
-      if (el) {
-        el.textContent = message;
-        el.className = `text-xs mt-1 ${isError ? 'text-red-600 font-medium' : 'text-emerald-700 font-medium'}`;
-      }
-      if (hintEl) {
-        hintEl.textContent = `Proyecto Supabase: ${SUPABASE_URL} · Tabla: public.${TABLE_NAME}`;
+      if (!el) return;
+      el.textContent = message;
+      el.className = `text-xs mt-1 ${isError ? 'text-red-600 font-medium' : 'text-emerald-700 font-medium'}`;
+    }
+
+    function updateAuthUI(user) {
+      currentUser = user;
+      const loginPanel = document.getElementById('loginPanel');
+      const mainWorkspace = document.getElementById('mainWorkspace');
+      const btnLogout = document.getElementById('btnLogout');
+      const authButtons = ['btnRefreshCloud', 'btnExamples', 'btnExportJson', 'btnExportCsv'];
+
+      if (user) {
+        loginPanel.classList.add('hidden');
+        mainWorkspace.classList.remove('hidden');
+        btnLogout.classList.remove('hidden');
+        authButtons.forEach(id => document.getElementById(id)?.classList.remove('hidden'));
+      } else {
+        stamps = [];
+        loginPanel.classList.remove('hidden');
+        mainWorkspace.classList.add('hidden');
+        btnLogout.classList.add('hidden');
+        authButtons.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        setSyncStatus('Sesión cerrada · Introduce tu correo y clave para acceder.', false);
       }
     }
 
@@ -336,27 +385,12 @@
       };
     }
 
-    function loadLocalStamps() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [...SAMPLE_DATA];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [...SAMPLE_DATA];
-      } catch {
-        return [...SAMPLE_DATA];
-      }
-    }
-
-    function saveLocalStamps() {
+    function saveLocalCache() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stamps));
     }
 
     async function fetchFromSupabase() {
-      if (!supabaseClient) {
-        setSyncStatus('No se pudo inicializar el cliente de Supabase. Mostrando copia local.', true);
-        renderRecords();
-        return;
-      }
+      if (!supabaseClient || !currentUser) return;
 
       setSyncStatus('Sincronizando con Supabase...');
       const { data, error } = await supabaseClient
@@ -366,33 +400,32 @@
 
       if (error) {
         console.error('Error Supabase:', error);
-        setSyncStatus(`Error al leer Supabase (${error.message}). Revisa que exista public.stamps y su política RLS.`, true);
-        renderRecords();
+        setSyncStatus(`Error al leer Supabase (${error.message}).`, true);
         return;
       }
 
       stamps = (data || []).map(fromDbRow);
-      saveLocalStamps();
-      setSyncStatus(`Conectado a Supabase · ${stamps.length} registros sincronizados.`);
+      saveLocalCache();
+      setSyncStatus(`Conectado como ${currentUser.email} · ${stamps.length} registros.`);
       renderRecords();
     }
 
     async function upsertToSupabase(entry) {
-      if (!supabaseClient) return;
+      if (!supabaseClient || !currentUser) return;
       const { error } = await supabaseClient
         .from(TABLE_NAME)
         .upsert(toDbRow(entry), { onConflict: 'id' });
 
       if (error) {
         console.error('Error guardando en Supabase:', error);
-        setSyncStatus(`Guardado en local, pero falló en Supabase: ${error.message}`, true);
+        setSyncStatus(`Error al guardar en Supabase: ${error.message}`, true);
       } else {
-        setSyncStatus(`Guardado en Supabase · ${stamps.length} registros sincronizados.`);
+        setSyncStatus(`Guardado en Supabase · ${stamps.length} registros.`);
       }
     }
 
     async function deleteFromSupabase(id) {
-      if (!supabaseClient) return;
+      if (!supabaseClient || !currentUser) return;
       const { error } = await supabaseClient
         .from(TABLE_NAME)
         .delete()
@@ -400,9 +433,9 @@
 
       if (error) {
         console.error('Error borrando en Supabase:', error);
-        setSyncStatus(`Borrado en local, pero falló en Supabase: ${error.message}`, true);
+        setSyncStatus(`Error al borrar en Supabase: ${error.message}`, true);
       } else {
-        setSyncStatus(`Registro eliminado de Supabase · ${stamps.length} restantes.`);
+        setSyncStatus(`Registro eliminado · ${stamps.length} restantes.`);
       }
     }
 
@@ -529,7 +562,7 @@
       if (!filtered.length) {
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm">
-            No hay sellos que coincidan con los filtros actuales.
+            No hay sellos que coincidan con los filtros actuales o la colección está vacía.
           </div>`;
         return;
       }
@@ -684,14 +717,37 @@
     }
 
     async function deleteStamp(id) {
+      if (!currentUser) return;
       stamps = stamps.filter(s => s.id !== id);
-      saveLocalStamps();
+      saveLocalCache();
       renderRecords();
       await deleteFromSupabase(id);
     }
 
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        errEl.textContent = `No se pudo iniciar sesión: ${error.message}`;
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btnLogout').addEventListener('click', async () => {
+      if (!supabaseClient) return;
+      await supabaseClient.auth.signOut();
+    });
+
     document.getElementById('stampForm').addEventListener('submit', async e => {
       e.preventDefault();
+      if (!currentUser) return;
       const entry = {
         id: editingId || String(Date.now()),
         territory: document.getElementById('territory').value,
@@ -714,7 +770,7 @@
         stamps.unshift(entry);
       }
 
-      saveLocalStamps();
+      saveLocalCache();
       resetForm();
       renderRecords();
       await upsertToSupabase(entry);
@@ -733,13 +789,12 @@
     });
 
     document.getElementById('btnExamples').addEventListener('click', async () => {
+      if (!currentUser) return;
       stamps = [...SAMPLE_DATA];
-      saveLocalStamps();
+      saveLocalCache();
       renderRecords();
-      if (supabaseClient) {
-        for (const item of SAMPLE_DATA) {
-          await upsertToSupabase(item);
-        }
+      for (const item of SAMPLE_DATA) {
+        await upsertToSupabase(item);
       }
     });
 
@@ -770,19 +825,17 @@
 
     document.getElementById('inputImportJson').addEventListener('change', async e => {
       const file = e.target.files?.[0];
-      if (!file) return;
+      if (!file || !currentUser) return;
       const reader = new FileReader();
       reader.onload = async () => {
         try {
           const data = JSON.parse(String(reader.result));
           if (Array.isArray(data)) {
             stamps = data;
-            saveLocalStamps();
+            saveLocalCache();
             renderRecords();
-            if (supabaseClient) {
-              for (const item of stamps) {
-                await upsertToSupabase(item);
-              }
+            for (const item of stamps) {
+              await upsertToSupabase(item);
             }
           }
         } catch {
@@ -812,7 +865,23 @@
       document.getElementById(id).addEventListener('change', renderRecords);
     });
 
-    fetchFromSupabase();
+    (async () => {
+      if (!supabaseClient) {
+        setSyncStatus('No se pudo inicializar Supabase.', true);
+        return;
+      }
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      updateAuthUI(session?.user || null);
+      if (session?.user) {
+        await fetchFromSupabase();
+      }
+      supabaseClient.auth.onAuthStateChange(async (_event, nextSession) => {
+        updateAuthUI(nextSession?.user || null);
+        if (nextSession?.user) {
+          await fetchFromSupabase();
+        }
+      });
+    })();
   </script>
 </body>
 </html>
