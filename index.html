@@ -21,11 +21,12 @@
           Catálogo Unificado de España y Dependencias Postales · Sincronización en nube con Supabase y respaldo JSON/CSV
         </p>
         <p id="syncStatus" class="text-xs text-slate-500 mt-1">Comprobando conexión con Supabase...</p>
+        <p id="supabaseConfigHint" class="text-xs text-slate-400 mt-0.5"></p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button id="btnRefreshCloud" type="button" class="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 text-sm font-medium transition">
-          Sincronizar ahora
+          Sincronizar con Supabase
         </button>
         <button id="btnExamples" type="button" class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 text-sm font-medium transition">
           Cargar ejemplos Edifil
@@ -288,9 +289,14 @@
 
     function setSyncStatus(message, isError = false) {
       const el = document.getElementById('syncStatus');
-      if (!el) return;
-      el.textContent = message;
-      el.className = `text-xs mt-1 ${isError ? 'text-red-600 font-medium' : 'text-slate-500'}`;
+      const hintEl = document.getElementById('supabaseConfigHint');
+      if (el) {
+        el.textContent = message;
+        el.className = `text-xs mt-1 ${isError ? 'text-red-600 font-medium' : 'text-emerald-700 font-medium'}`;
+      }
+      if (hintEl) {
+        hintEl.textContent = `Proyecto Supabase: ${SUPABASE_URL} · Tabla: public.${TABLE_NAME}`;
+      }
     }
 
     function toDbRow(stamp) {
@@ -359,8 +365,8 @@
         .order('updated_at', { ascending: false });
 
       if (error) {
-        console.error(error);
-        setSyncStatus(`Error al leer Supabase (${error.message}). Mostrando copia local.`, true);
+        console.error('Error Supabase:', error);
+        setSyncStatus(`Error al leer Supabase (${error.message}). Revisa que exista public.stamps y su política RLS.`, true);
         renderRecords();
         return;
       }
@@ -378,7 +384,7 @@
         .upsert(toDbRow(entry), { onConflict: 'id' });
 
       if (error) {
-        console.error(error);
+        console.error('Error guardando en Supabase:', error);
         setSyncStatus(`Guardado en local, pero falló en Supabase: ${error.message}`, true);
       } else {
         setSyncStatus(`Guardado en Supabase · ${stamps.length} registros sincronizados.`);
@@ -393,7 +399,7 @@
         .eq('id', String(id));
 
       if (error) {
-        console.error(error);
+        console.error('Error borrando en Supabase:', error);
         setSyncStatus(`Borrado en local, pero falló en Supabase: ${error.message}`, true);
       } else {
         setSyncStatus(`Registro eliminado de Supabase · ${stamps.length} restantes.`);
