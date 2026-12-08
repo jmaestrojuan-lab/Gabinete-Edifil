@@ -6,6 +6,7 @@
   <meta name="referrer" content="no-referrer" />
   <title>Gabinete Filatélico Edifil — España y Dependencias</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen">
   <div id="app" class="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
@@ -17,11 +18,15 @@
           <h1 class="text-2xl font-bold tracking-tight text-slate-900">Gabinete Filatélico Edifil</h1>
         </div>
         <p class="text-sm text-slate-600 mt-1">
-          Catálogo Unificado de España y Dependencias Postales · Guardado local automático y exportación JSON/CSV
+          Catálogo Unificado de España y Dependencias Postales · Sincronización en nube con Supabase y respaldo JSON/CSV
         </p>
+        <p id="syncStatus" class="text-xs text-slate-500 mt-1">Comprobando conexión con Supabase...</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button id="btnRefreshCloud" type="button" class="px-3.5 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 hover:bg-blue-100 text-sm font-medium transition">
+          Sincronizar ahora
+        </button>
         <button id="btnExamples" type="button" class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 text-sm font-medium transition">
           Cargar ejemplos Edifil
         </button>
@@ -219,10 +224,9 @@
   </div>
 
   <script>
-    // Huecos preparados para conectar Supabase en el siguiente paso:
-    // const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';
-    // const SUPABASE_ANON_KEY = 'TU-CLAVE-ANON-PUBLICA';
-
+    const SUPABASE_URL = 'https://pkialdzksbmmmlswrxxl.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_Ao_qYpTCnteXhyHANocNaQ_AJTvZN0u';
+    const TABLE_NAME = 'stamps';
     const STORAGE_KEY = 'edifil_gabinete_v1';
 
     const SAMPLE_DATA = [
@@ -273,11 +277,60 @@
       }
     ];
 
-    let stamps = loadStamps();
+    const supabaseClient =
+      SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+    let stamps = loadLocalStamps();
     let editingId = null;
     let currentView = 'table';
 
-    function loadStamps() {
+    function setSyncStatus(message, isError = false) {
+      const el = document.getElementById('syncStatus');
+      if (!el) return;
+      el.textContent = message;
+      el.className = `text-xs mt-1 ${isError ? 'text-red-600 font-medium' : 'text-slate-500'}`;
+    }
+
+    function toDbRow(stamp) {
+      return {
+        id: String(stamp.id),
+        territory: stamp.territory,
+        year: Number(stamp.year),
+        edifil_number: stamp.edifilNumber,
+        title: stamp.title,
+        face_value: stamp.faceValue || '',
+        condition: stamp.condition,
+        status: stamp.status,
+        variety: stamp.variety || '',
+        catalog_value: Number(stamp.catalogValue) || 0,
+        paid_price: Number(stamp.paidPrice) || 0,
+        location: stamp.location || '',
+        image_url: stamp.imageUrl || '',
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    function fromDbRow(row) {
+      return {
+        id: String(row.id),
+        territory: row.territory,
+        year: Number(row.year),
+        edifilNumber: row.edifil_number,
+        title: row.title,
+        faceValue: row.face_value || '',
+        condition: row.condition,
+        status: row.status,
+        variety: row.variety || '',
+        catalogValue: Number(row.catalog_value) || 0,
+        paidPrice: Number(row.paid_price) || 0,
+        location: row.location || '',
+        imageUrl: row.image_url || ''
+      };
+    }
+
+    function loadLocalStamps() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return [...SAMPLE_DATA];
@@ -288,8 +341,63 @@
       }
     }
 
-    function saveStamps() {
+    function saveLocalStamps() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stamps));
+    }
+
+    async function fetchFromSupabase() {
+      if (!supabaseClient) {
+        setSyncStatus('No se pudo inicializar el cliente de Supabase. Mostrando copia local.', true);
+        renderRecords();
+        return;
+      }
+
+      setSyncStatus('Sincronizando con Supabase...');
+      const { data, error } = await supabaseClient
+        .from(TABLE_NAME)
+        .select('*')
+        .order('updated_at', { ascending: false });
+
+      if (error) {
+        console.error(error);
+        setSyncStatus(`Error al leer Supabase (${error.message}). Mostrando copia local.`, true);
+        renderRecords();
+        return;
+      }
+
+      stamps = (data || []).map(fromDbRow);
+      saveLocalStamps();
+      setSyncStatus(`Conectado a Supabase · ${stamps.length} registros sincronizados.`);
+      renderRecords();
+    }
+
+    async function upsertToSupabase(entry) {
+      if (!supabaseClient) return;
+      const { error } = await supabaseClient
+        .from(TABLE_NAME)
+        .upsert(toDbRow(entry), { onConflict: 'id' });
+
+      if (error) {
+        console.error(error);
+        setSyncStatus(`Guardado en local, pero falló en Supabase: ${error.message}`, true);
+      } else {
+        setSyncStatus(`Guardado en Supabase · ${stamps.length} registros sincronizados.`);
+      }
+    }
+
+    async function deleteFromSupabase(id) {
+      if (!supabaseClient) return;
+      const { error } = await supabaseClient
+        .from(TABLE_NAME)
+        .delete()
+        .eq('id', String(id));
+
+      if (error) {
+        console.error(error);
+        setSyncStatus(`Borrado en local, pero falló en Supabase: ${error.message}`, true);
+      } else {
+        setSyncStatus(`Registro eliminado de Supabase · ${stamps.length} restantes.`);
+      }
     }
 
     function normalizeUrl(url) {
@@ -569,13 +677,14 @@
       updatePreview('');
     }
 
-    function deleteStamp(id) {
+    async function deleteStamp(id) {
       stamps = stamps.filter(s => s.id !== id);
-      saveStamps();
+      saveLocalStamps();
       renderRecords();
+      await deleteFromSupabase(id);
     }
 
-    document.getElementById('stampForm').addEventListener('submit', e => {
+    document.getElementById('stampForm').addEventListener('submit', async e => {
       e.preventDefault();
       const entry = {
         id: editingId || String(Date.now()),
@@ -599,13 +708,15 @@
         stamps.unshift(entry);
       }
 
-      saveStamps();
+      saveLocalStamps();
       resetForm();
       renderRecords();
+      await upsertToSupabase(entry);
     });
 
     document.getElementById('imageUrl').addEventListener('input', e => updatePreview(e.target.value));
     document.getElementById('btnCancelEdit').addEventListener('click', resetForm);
+    document.getElementById('btnRefreshCloud').addEventListener('click', fetchFromSupabase);
     document.getElementById('lbClose').addEventListener('click', closeLightbox);
     document.getElementById('lightbox').addEventListener('click', e => {
       if (e.target.id === 'lightbox') closeLightbox();
@@ -615,10 +726,15 @@
       window.open('https://www.stampworld.com/es/', '_blank', 'noopener,noreferrer');
     });
 
-    document.getElementById('btnExamples').addEventListener('click', () => {
+    document.getElementById('btnExamples').addEventListener('click', async () => {
       stamps = [...SAMPLE_DATA];
-      saveStamps();
+      saveLocalStamps();
       renderRecords();
+      if (supabaseClient) {
+        for (const item of SAMPLE_DATA) {
+          await upsertToSupabase(item);
+        }
+      }
     });
 
     document.getElementById('btnExportJson').addEventListener('click', () => {
@@ -646,17 +762,22 @@
       URL.revokeObjectURL(url);
     });
 
-    document.getElementById('inputImportJson').addEventListener('change', e => {
+    document.getElementById('inputImportJson').addEventListener('change', async e => {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const data = JSON.parse(String(reader.result));
           if (Array.isArray(data)) {
             stamps = data;
-            saveStamps();
+            saveLocalStamps();
             renderRecords();
+            if (supabaseClient) {
+              for (const item of stamps) {
+                await upsertToSupabase(item);
+              }
+            }
           }
         } catch {
           alert('El archivo JSON no tiene un formato válido.');
@@ -685,7 +806,7 @@
       document.getElementById(id).addEventListener('change', renderRecords);
     });
 
-    renderRecords();
+    fetchFromSupabase();
   </script>
 </body>
 </html>
