@@ -172,6 +172,11 @@
             </div>
 
             <div class="sm:col-span-2 md:col-span-3">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Notas adicionales</label>
+              <textarea id="notes" rows="2" placeholder="Observaciones de procedencia, centrado, matasellos, certificado, filoestuche, etc." class="w-full rounded-xl border-slate-300 border px-3 py-2 text-sm"></textarea>
+            </div>
+
+            <div class="sm:col-span-2 md:col-span-3">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">URL directa de imagen (StampWorld)</label>
                 <button type="button" id="btnSearchStampWorld" class="text-xs font-medium text-blue-700 hover:text-blue-900 underline">
@@ -205,7 +210,7 @@
       <!-- Filtros y vista -->
       <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5 flex-1">
-          <input id="searchInput" type="search" placeholder="Buscar por Nº Edifil, descripción, año o variedad..." class="rounded-xl border-slate-300 border px-3 py-2 text-sm w-full sm:w-64" />
+          <input id="searchInput" type="search" placeholder="Buscar por Nº Edifil, descripción, año, variedad o notas..." class="rounded-xl border-slate-300 border px-3 py-2 text-sm w-full sm:w-72" />
           <select id="filterTerritory" class="rounded-xl border-slate-300 border px-3 py-2 text-sm bg-white">
             <option value="">Todos los territorios</option>
           </select>
@@ -275,6 +280,7 @@
         catalogValue: 140,
         paidPrice: 65,
         location: 'Clásicos · Hoja 1',
+        notes: 'Matasellos araña negro nítido, buenos márgenes.',
         imageUrl: ''
       },
       {
@@ -290,6 +296,7 @@
         catalogValue: 18,
         paidPrice: 9,
         location: 'República / Monarquía · Hoja 24',
+        notes: 'Goma original intacta, en filoestuche negro.',
         imageUrl: ''
       },
       {
@@ -305,6 +312,7 @@
         catalogValue: 6,
         paidPrice: 0,
         location: 'Dependencias · Marruecos',
+        notes: '',
         imageUrl: ''
       }
     ];
@@ -362,6 +370,7 @@
         catalog_value: Number(stamp.catalogValue) || 0,
         paid_price: Number(stamp.paidPrice) || 0,
         location: stamp.location || '',
+        notes: stamp.notes || '',
         image_url: stamp.imageUrl || '',
         updated_at: new Date().toISOString()
       };
@@ -381,6 +390,7 @@
         catalogValue: Number(row.catalog_value) || 0,
         paidPrice: Number(row.paid_price) || 0,
         location: row.location || '',
+        notes: row.notes || '',
         imageUrl: row.image_url || ''
       };
     }
@@ -540,7 +550,7 @@
         if (st && s.status !== st) return false;
         if (cond && s.condition !== cond) return false;
         if (!q) return true;
-        const hay = `${s.edifilNumber} ${s.year} ${s.territory} ${s.title} ${s.variety} ${s.location}`.toLowerCase();
+        const hay = `${s.edifilNumber} ${s.year} ${s.territory} ${s.title} ${s.variety} ${s.location} ${s.notes || ''}`.toLowerCase();
         return hay.includes(q);
       });
     }
@@ -586,6 +596,7 @@
                     </div>
                     <h3 class="font-semibold text-slate-900 mt-1.5 text-sm">${escapeHtml(s.title)}</h3>
                     <p class="text-xs text-slate-500 mt-1">${escapeHtml(s.condition)} · ${escapeHtml(s.status)}</p>
+                    ${s.notes ? `<p class="text-xs text-slate-600 mt-1.5 italic line-clamp-2">${escapeHtml(s.notes)}</p>` : ''}
                   </div>
                 </div>
                 <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
@@ -610,7 +621,7 @@
                 <th class="py-3 px-4">Imagen</th>
                 <th class="py-3 px-4">Territorio / Año</th>
                 <th class="py-3 px-4">Nº Edifil</th>
-                <th class="py-3 px-4">Descripción y variedad</th>
+                <th class="py-3 px-4">Descripción, variedad y notas</th>
                 <th class="py-3 px-4">Estado / Situación</th>
                 <th class="py-3 px-4 text-right">Edifil (€)</th>
                 <th class="py-3 px-4 text-right">Acciones</th>
@@ -635,6 +646,7 @@
                   <td class="py-2.5 px-4">
                     <div class="font-medium text-slate-900">${escapeHtml(s.title)}</div>
                     <div class="text-xs text-slate-500">${escapeHtml(s.variety)}${s.location ? ' · ' + escapeHtml(s.location) : ''}</div>
+                    ${s.notes ? `<div class="text-xs text-slate-600 italic mt-0.5">${escapeHtml(s.notes)}</div>` : ''}
                   </td>
                   <td class="py-2.5 px-4 whitespace-nowrap">
                     <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-semibold">${escapeHtml(s.condition)}</span>
@@ -673,6 +685,7 @@
         <p><strong>Variedad:</strong> ${escapeHtml(s.variety || '—')}</p>
         <p><strong>Ubicación:</strong> ${escapeHtml(s.location || '—')}</p>
         <p><strong>Cotización Edifil:</strong> ${Number(s.catalogValue || 0).toFixed(2)} € · <strong>Compra:</strong> ${Number(s.paidPrice || 0).toFixed(2)} €</p>
+        <p><strong>Notas adicionales:</strong> ${escapeHtml(s.notes || '—')}</p>
       `;
       const modal = document.getElementById('lightbox');
       modal.classList.remove('hidden');
@@ -704,6 +717,7 @@
       document.getElementById('catalogValue').value = s.catalogValue || 0;
       document.getElementById('paidPrice').value = s.paidPrice || 0;
       document.getElementById('location').value = s.location || '';
+      document.getElementById('notes').value = s.notes || '';
       document.getElementById('imageUrl').value = s.imageUrl || '';
       updatePreview(s.imageUrl || '');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -781,6 +795,7 @@
         catalogValue: Number(document.getElementById('catalogValue').value) || 0,
         paidPrice: Number(document.getElementById('paidPrice').value) || 0,
         location: document.getElementById('location').value.trim(),
+        notes: document.getElementById('notes').value.trim(),
         imageUrl: normalizeUrl(document.getElementById('imageUrl').value)
       };
 
@@ -829,7 +844,7 @@
     });
 
     document.getElementById('btnExportCsv').addEventListener('click', () => {
-      const headers = ['id','territory','year','edifilNumber','title','faceValue','condition','status','variety','catalogValue','paidPrice','location','imageUrl'];
+      const headers = ['id','territory','year','edifilNumber','title','faceValue','condition','status','variety','catalogValue','paidPrice','location','notes','imageUrl'];
       const lines = [
         headers.join(';'),
         ...stamps.map(s => headers.map(h => `"${String(s[h] ?? '').replace(/"/g, '""')}"`).join(';'))
